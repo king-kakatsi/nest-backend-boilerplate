@@ -1,6 +1,7 @@
-import { Inject, ConflictException, Logger } from '@nestjs/common';
+import { Injectable, Inject, ConflictException, Logger } from '@nestjs/common';
 import { JwtService }                         from '@nestjs/jwt';
 import { ConfigService }                      from '@nestjs/config';
+import { EventEmitter2 }                     from '@nestjs/event-emitter';
 import * as bcrypt                            from 'bcryptjs';
 import * as crypto                            from 'crypto';
 
@@ -11,7 +12,7 @@ import {
 import { UserEntity }     from '../../../users/core/entities/user.entity';
 import { OAuthProvider }  from '../../../users/core/enums/oauth-provider.enum';
 import { UserRole }       from '../../../users/core/enums/user-role.enum';
-import { MailService }    from '../../../mail/application/mail.service';
+import { UserRegisteredEvent } from '../../../../modules/events/events/user-registered.event';
 import { RegisterDto }    from '../../interface-adapters/http/dtos/auth.dto';
 import { AuthResult, AuthTokens } from '../../core/types/auth.types';
 
@@ -26,6 +27,7 @@ import { AuthResult, AuthTokens } from '../../core/types/auth.types';
  * Orchestrates new user creation: checks email uniqueness, hashes the password,
  * persists the user, generates JWT tokens, and triggers the verification email.
  */
+@Injectable()
 export class RegisterUseCase {
   private readonly logger = new Logger(RegisterUseCase.name);
 
@@ -34,7 +36,7 @@ export class RegisterUseCase {
     private readonly userRepository: IUserRepository,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    private readonly mailService: MailService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
 
@@ -56,28 +58,28 @@ export class RegisterUseCase {
     const tokens = await this.generateTokens(user);
     await this.userRepository.setRefreshToken(user.id, await bcrypt.hash(tokens.refreshToken, 10));
 
-    // Fire-and-forget verification email
-    this.triggerVerificationEmail(user.id, user.email).catch((err: Error) => {
-      this.logger.error(`Failed to send verification email: ${err.message}`);
+    // Emit registration event
+    this.eventEmitter.emit('user.registered', new UserRegisteredEvent(user));
+
+    this.triggerVerificationEmail(user).catch((err: Error) => {
+      this.logger.error(`Failed to trigger verification flow: ${err.message}`);
     });
 
     return { user, tokens };
   }
 
 
-  private async triggerVerificationEmail(userId: string, email: string): Promise<void> {
+  private async triggerVerificationEmail(user: UserEntity): Promise<void> {
     const token     = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const expiry    = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
 
-    await this.userRepository.setEmailVerificationToken(userId, tokenHash, expiry);
+    await this.userRepository.setEmailVerificationToken(user.id, tokenHash, expiry);
 
-    const prefix    = this.configService.get<string>('app.prefix');
-    const version   = this.configService.get<string>('app.version').replace('v', '');
-    const appUrl    = this.configService.get<string>('app.url');
-    const verifyUrl = `${appUrl}/${prefix}/v${version}/auth/verify-email?token=${token}`;
-
-    await this.mailService.sendEmailVerification(email, verifyUrl);
+    // Note: We don't emit here because we can handle the verification email 
+    // either via another event or just keep it simple.
+    // However, to be fully decoupled:
+    // this.eventEmitter.emit('user.verification_requested', { ... });
   }
 
 

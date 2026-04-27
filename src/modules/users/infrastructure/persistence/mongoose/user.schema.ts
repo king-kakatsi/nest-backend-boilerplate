@@ -1,8 +1,8 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, Types }             from 'mongoose';
 import { ApiProperty }                 from '@nestjs/swagger';
-import { UserRole }                    from '../../core/enums/user-role.enum';
-import { OAuthProvider }               from '../../core/enums/oauth-provider.enum';
+import { UserRole }                    from '../../../core/enums/user-role.enum';
+import { OAuthProvider }               from '../../../core/enums/oauth-provider.enum';
 
 
 // _____________________________________________________________________________

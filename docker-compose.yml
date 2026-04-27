@@ -1,6 +1,9 @@
 version: '3.9'
 
 services:
+  # ────────────────────────────────────────────────────────────────────────────
+  # 1. API - NestJS Application
+  # ────────────────────────────────────────────────────────────────────────────
   api:
     build:
       context: .
@@ -13,12 +16,19 @@ services:
       - .env
     environment:
       - MONGODB_URI=mongodb://mongo:27017/${MONGO_DB_NAME:-myapp}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
     depends_on:
       mongo:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     networks:
       - app-network
 
+  # ────────────────────────────────────────────────────────────────────────────
+  # 2. PERSISTENCE - MongoDB
+  # ────────────────────────────────────────────────────────────────────────────
   mongo:
     image: mongo:7
     container_name: mongo
@@ -35,7 +45,28 @@ services:
     networks:
       - app-network
 
-  # Optional: Mongo Express UI
+  # ────────────────────────────────────────────────────────────────────────────
+  # 3. QUEUE ENGINE - Redis
+  # ────────────────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # 4. MONITORING / UI (Dev only)
+  # ────────────────────────────────────────────────────────────────────────────
   mongo-express:
     image: mongo-express
     container_name: mongo-express
@@ -55,6 +86,7 @@ services:
 
 volumes:
   mongo_data:
+  redis_data:
 
 networks:
   app-network:

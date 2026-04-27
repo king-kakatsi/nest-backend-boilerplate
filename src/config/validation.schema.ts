@@ -39,6 +39,14 @@ export const validationSchema = Joi.object({
 
 
   // ==========================================
+  // REDIS CONFIGURATION
+  // ==========================================
+  REDIS_HOST: Joi.string().default('localhost'),
+  REDIS_PORT: Joi.number().default(6379),
+  REDIS_PASSWORD: Joi.string().optional().allow(''),
+
+
+  // ==========================================
   // JWT CONFIGURATION
   // ==========================================
   JWT_ACCESS_SECRET: Joi.string().required(),

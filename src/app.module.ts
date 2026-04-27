@@ -7,10 +7,13 @@ import { APP_GUARD, APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import configuration from './config/configuration';
 import { validationSchema } from './config/validation.schema';
 
-import { AuthModule } from './modules/auth/auth.module';
-import { UsersModule } from './modules/users/users.module';
-import { MailModule } from './modules/mail/mail.module';
-import { StorageModule } from './modules/storage/storage.module';
+import { AuthModule }      from './modules/auth/auth.module';
+import { UsersModule }     from './modules/users/users.module';
+import { MailModule }      from './modules/mail/mail.module';
+import { StorageModule }   from './modules/storage/storage.module';
+import { HealthModule }    from './modules/health/health.module';
+import { EventsModule }    from './modules/events/events.module';
+import { JobsModule }      from './jobs/jobs.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -71,6 +74,9 @@ import { ResponseInterceptor } from './common/interceptors/response.interceptor'
     UsersModule,
     MailModule,
     StorageModule,
+    HealthModule,
+    EventsModule,
+    JobsModule,
   ],
   // ============== END - MODULE IMPORTS ==============
 

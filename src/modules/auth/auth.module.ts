@@ -42,7 +42,6 @@ import { MailModule } from '../mail/mail.module';
   // ============== MODULE IMPORTS ==============
   imports: [
     UsersModule, // Provides USER_REPOSITORY
-    MailModule,
     PassportModule,
     JwtModule.register({}),
   ],

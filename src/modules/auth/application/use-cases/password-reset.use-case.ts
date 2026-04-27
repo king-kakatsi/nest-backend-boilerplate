@@ -1,5 +1,6 @@
-import { Inject, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, BadRequestException } from '@nestjs/common';
 import { ConfigService }                from '@nestjs/config';
+import { EventEmitter2 }                from '@nestjs/event-emitter';
 import * as bcrypt                      from 'bcryptjs';
 import * as crypto                      from 'crypto';
 
@@ -7,7 +8,7 @@ import {
   IUserRepository,
   USER_REPOSITORY,
 }                      from '../../../users/core/repositories/user.repository.interface';
-import { MailService } from '../../../mail/application/mail.service';
+import { PasswordResetRequestedEvent } from '../../../../modules/events/events/password-reset-requested.event';
 
 
 // _____________________________________________________________________________
@@ -20,12 +21,13 @@ import { MailService } from '../../../mail/application/mail.service';
  * Generates a password reset token and sends the recovery email.
  * Returns a generic message to prevent user enumeration.
  */
+@Injectable()
 export class ForgotPasswordUseCase {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: IUserRepository,
     private readonly configService: ConfigService,
-    private readonly mailService: MailService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async execute(email: string): Promise<{ message: string }> {
@@ -43,7 +45,7 @@ export class ForgotPasswordUseCase {
     const clientUrl = this.configService.get<string>('app.clientUrl');
     const resetUrl  = `${clientUrl}/reset-password?token=${token}`;
 
-    await this.mailService.sendPasswordReset(user.email, resetUrl);
+    this.eventEmitter.emit('user.password_reset_requested', new PasswordResetRequestedEvent(user.email, resetUrl));
 
     return { message };
   }
@@ -55,6 +57,7 @@ export class ForgotPasswordUseCase {
  *
  * Validates the reset token and updates the user's password.
  */
+@Injectable()
 export class ResetPasswordUseCase {
   constructor(
     @Inject(USER_REPOSITORY)
