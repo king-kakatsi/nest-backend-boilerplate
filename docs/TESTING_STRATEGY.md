@@ -1,13 +1,13 @@
 # Testing Strategy
 
-## Testing Pyramid
-The project follows a standard testing pyramid, prioritizing a vast quantity of unit tests supplemented by critical integration and end-to-end (E2E) tests.
+## Architecture-Aware Testing
+With **Clean Architecture**, our testing strategy is highly efficient because we can test business logic without mocking complex database connections.
 
 ```mermaid
 flowchart TD
-    E2E[E2E Tests: High Confidence / High Cost]
-    INT[Integration Tests: Medium Confidence / Medium Cost]
-    UNIT[Unit Tests: High Speed / Low Cost]
+    E2E[E2E Tests: Controllers & Containers]
+    INT[Integration Tests: Repositories & Adapters]
+    UNIT[Unit Tests: Use Cases & Entities]
     
     E2E --- INT
     INT --- UNIT
@@ -17,48 +17,40 @@ flowchart TD
     style UNIT fill:#9f9,stroke:#333
 ```
 
-## Test Coverage Goals
-Our goal is to maintain high coverage across all layers of the application to ensure stability and catch regressions early.
+## Layers & Focus
 
-| Layer | Coverage Target | Focus Areas |
-|-------|-----------------|-------------|
-| Unit Tests | 80% + | Services, Utilities, Custom Decorators |
-| Integration Tests | 60% + | Controllers, Guard Logic, Interceptors |
-| E2E Tests | 20% + | Critical Auth Flows, File Uploads |
+### 1. Unit Tests (`*.use-case.spec.ts`)
+**Target**: The Application and Core layers.
+- **Focus**: Validate that Use Cases correctly orchestrate logic.
+- **Mocking**: Dependencies (Repositories, Mailers) are mocked using simple Jest mocks or interface stubs.
+- **Goal**: 80%+ coverage.
 
-## Testing Tools
-- **Jest**: Primary testing framework for running unit and integration tests.
-- **Supertest**: Library for testing HTTP endpoints in integration and E2E tests.
-- **Nest Testing Module**: Provides utilities for mocking dependencies and creating testing modules.
+### 2. Integration Tests (`*.repository.spec.ts`)
+**Target**: Infrastructure layer.
+- **Focus**: Ensure Mongoose schemas and Mappers correctly translate data to Domain Entities.
+- **Database**: Uses an in-memory MongoDB Server (`mongodb-memory-server`) for realistic behavior.
 
-## Running Tests
-Execute the following commands in your terminal to run the test suite.
+### 3. E2E Tests (`auth.e2e-spec.ts`)
+**Target**: The full system.
+- **Focus**: Test the HTTP layer, Guards, and complete flows (e.g. Register -> Login).
+- **Environment**: Runs against a test database in a Docker container or separate environment.
 
-### Run Unit Tests
-```bash
-npm run test
-```
+## Job & Event Testing
+- **Events**: We test that Use Cases emit the correct events using `EventEmitter2.emit` spies.
+- **Queues**: We test that Listeners correctly push the expected payloads to BullMQ.
 
-### Run E2E Tests
-```bash
-npm run test:e2e
-```
+## Commands
 
-### Check Coverage
-```bash
-npm run test:cov
-```
+| Command | Description |
+|---------|-------------|
+| `npm run test` | Run all unit tests. |
+| `npm run test:watch` | Watch mode for development. |
+| `npm run test:cov` | Generate coverage report. |
+| `npm run test:e2e` | Run End-to-End tests. |
 
-## CI/CD Integration
-Tests are automatically executed on every pull request and push to the main branch to ensure that no breaking changes are introduced.
-
-```mermaid
-flowchart TD
-    Commit[Push to Repository] --> Pipeline[CI/CD Pipeline Start]
-    Pipeline --> Build[Build Application]
-    Build --> Unit[Run Unit Tests]
-    Unit --> Lint[Run Linter]
-    Lint --> E2E[Run E2E Tests]
-    E2E -->|Success| Deploy[Proceed to Deployment]
-    E2E -->|Failure| Notify[Notify Developer]
-```
+## CI Pipeline
+Every PR triggers a build that:
+1. Lints the code.
+2. Runs unit tests.
+3. Performs a build check.
+4. (Optional) Executes E2E tests in a staged environment.

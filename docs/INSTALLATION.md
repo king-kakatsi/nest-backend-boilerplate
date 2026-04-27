@@ -3,10 +3,11 @@
 ## Prerequisites
 Before you begin, ensure you have the following software installed on your machine:
 
-- **Node.js**: v18.x or higher
-- **npm**: v9.x or higher
-- **MongoDB**: v6.x or higher (local or Atlas)
-- **Git**: For version control
+- **Node.js**: v20.x or higher
+- **npm**: v10.x or higher
+- **MongoDB**: v7.x or higher (local or via Docker)
+- **Redis**: v7.x or higher (Required for **BullMQ** job processing)
+- **Docker**: Optional but highly recommended for managing infrastructure
 
 ## Installation Steps
 Follow these steps to get the project running locally.
@@ -19,7 +20,7 @@ Follow these steps to get the project running locally.
 
 2. **Install Dependencies**
    ```bash
-   npm install
+   npm install --legacy-peer-deps
    ```
 
 3. **Configure Environment Variables**
@@ -27,10 +28,17 @@ Follow these steps to get the project running locally.
    ```bash
    cp .env.example .env
    ```
-   Open the `.env` file and fill in all required configuration values (Database URI, JWT Secrets, OAuth Credentials, etc.).
+   Open the `.env` file and fill in all required configuration values:
+   - `MONGODB_URI`
+   - `REDIS_HOST` & `REDIS_PORT`
+   - `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET`
+   - Mail & Storage provider credentials
 
-4. **Start the Database**
-   Ensure your local MongoDB instance is running or you have a valid connection string to a remote instance.
+4. **Start Infrastructure (The Easy Way)**
+   If you have Docker installed, you can start MongoDB and Redis with a single command:
+   ```bash
+   docker compose up -d mongo redis
+   ```
 
 5. **Run the Application**
    ```bash
@@ -43,30 +51,24 @@ Follow these steps to get the project running locally.
 flowchart TD
     Start[Clone Repo] --> Deps[Install npm Deps]
     Deps --> Env[Copy .env & Configure]
-    Env --> MongoDB[Start MongoDB]
-    MongoDB --> Dev[Run npm run start:dev]
+    Env --> Infra[Start MongoDB & Redis]
+    Infra --> Dev[Run npm run start:dev]
     Dev --> Ready[Application Ready at http://localhost:3000]
 ```
 
-## Environment Setup
-The following environment variables must be configured for the application to function correctly.
+## Key Configuration Variables
 
-| Variable | Description | Example |
+| Variable | Description | Default |
 |----------|-------------|---------|
-| `PORT` | Application Port | `3000` |
-| `DATABASE_URI` | MongoDB Connection String | `mongodb://localhost:27017/nest-boilerplate` |
-| `JWT_SECRET` | Secret key for JWT access tokens | `your-super-secret-key` |
-| `GOOGLE_CLIENT_ID` | Google OAuth Client ID | `your-google-id` |
-| `MAIL_PROVIDER` | Email provider choice | `sendgrid` |
+| `MONGODB_URI` | MongoDB Connection String | `mongodb://localhost:27017/myapp` |
+| `REDIS_HOST` | Redis Server Host | `localhost` |
+| `REDIS_PORT` | Redis Server Port | `6379` |
+| `MAIL_PROVIDER` | Email provider choice | `resend` |
+| `STORAGE_PROVIDER` | File storage choice | `cloudinary` |
 
 ## Verification
-To confirm that the installation was successful, check the following:
+To confirm that the installation was successful:
 
-- **Terminal Logs**: You should see "NestJS application successfully started".
-- **Swagger Docs**: Navigate to `http://localhost:3000/api/docs` in your browser.
-- **Health Check**: Send a GET request to `http://localhost:3000/api/v1/health` (if implemented).
-
-## Troubleshooting
-- **Connection Refused**: Ensure MongoDB is running and the `DATABASE_URI` is correct.
-- **Dependency Issues**: Try deleting `node_modules` and `package-lock.json`, then run `npm install` again.
-- **Environment Errors**: Verify that all variables in the `.env` file are properly escaped and match the `.env.example` format.
+- **Swagger Docs**: Navigate to `http://localhost:3000/api/docs`.
+- **Health Check**: Visit `http://localhost:3000/api/v1/health` to see the status of MongoDB and system readiness.
+- **Redis Insight**: If using Docker Dev profile, visit `http://localhost:8001` to inspect queues.

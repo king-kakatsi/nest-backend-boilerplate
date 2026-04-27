@@ -1,161 +1,105 @@
 # Architecture Documentation
 
 ## System Overview
-The NestJS Backend Boilerplate is a monolithic application built with a layered architecture. It provides a robust foundation for building scalable and maintainable REST APIs, with pre-integrated modules for authentication, authorization, mailing, and file storage. The system is designed to be provider-agnostic for external services like email and storage, allowing for easy swaps between AWS S3, Cloudinary, SendGrid, and Resend.
+The NestJS Backend Boilerplate is built following **Clean Architecture** (Ports & Adapters) principles. It is designed to decouple business logic from external frameworks, databases, and third-party providers. This approach ensures high testability, maintainability, and independence from technology shifts.
 
-## Architecture Diagram
-Visual representation of the high-level system components and their interactions.
+## Architecture Diagram (Clean Architecture)
 
 ```mermaid
 flowchart TD
-    Client[Client Applications] -->|REST API Requests| Gateway[NestJS Gateway / Controllers]
-    
-    subgraph Core[Application Core]
-        Gateway --> Interceptors[Global Interceptors / Filters]
-        Interceptors --> Guards[Security Guards: JWT & RBAC]
-        Guards --> Services[Business Logic Services]
-        Services --> Repositories[Mongoose Models / Schemas]
+    subgraph Interface_Adapters [Interface Adapters]
+        Controllers[HTTP Controllers]
+        DTOs[Validation DTOs]
     end
-    
-    subgraph Modules[Feature Modules]
-        Services --> AuthModule[Auth: Login / OAuth2]
-        Services --> UsersModule[Users: Profile / RBAC]
-        Services --> MailModule[Mail: Notify / Verify]
-        Services --> StorageModule[Storage: Upload / Manage]
+
+    subgraph Application_Layer [Application Layer]
+        UseCases[Use Cases / Orchestrators]
+        AppServices[Application Services]
     end
-    
-    subgraph Data[Data Layer]
-        Repositories --> DB[(MongoDB Database)]
-        MailModule --> EmailProvider[SendGrid / Resend]
-        StorageModule --> CloudStorage[S3 / Cloudinary]
+
+    subgraph Core_Layer [Domain Core]
+        Entities[Domain Entities]
+        Ports[Repository/Provider Interfaces]
     end
+
+    subgraph Infrastructure_Layer [Infrastructure]
+        Persistence[Mongoose / MongoDB]
+        Mappers[Data Mappers]
+        MailProviders[Mail: Resend / SendGrid]
+        StorageProviders[Storage: S3 / Cloudinary]
+        Queues[BullMQ / Redis]
+        Events[EventEmitter2]
+    end
+
+    Interface_Adapters --> Application_Layer
+    Application_Layer --> Core_Layer
+    Infrastructure_Layer --> Core_Layer
+    Infrastructure_Layer -.-> Application_Layer
 ```
 
-## Component Breakdown
+## Layered Breakdown
 
-### AuthModule
-Responsible for all authentication-related logic. It manages JWT issuance, refresh token rotation, and social OAuth2 integrations (Google, GitHub). It works closely with Passport.js strategies to validate incoming credentials and secure endpoints.
+### 1. Core Layer (`modules/*/core`)
+The innermost circle. It contains the high-level business rules.
+- **Entities**: Pure TypeScript classes representing domain objects (e.g., `UserEntity`). Framework-agnostic.
+- **Interfaces (Ports)**: Definition of contracts for the outside world (e.g., `IUserRepository`, `IMailProvider`).
 
-### UsersModule
-Manages user data and Role-Based Access Control (RBAC). It defines the User schema, handles profile updates, and implements logic for assigning and verifying user roles (Super Admin, Admin, User).
+### 2. Application Layer (`modules/*/application`)
+Orchestrates the data flow to and from the Core layer.
+- **Use Cases**: Specific business actions (e.g., `RegisterUseCase`, `LoginUseCase`). Each use case is a single-responsibility unit.
+- **Services**: Coordinate multiple use cases or provide higher-level abstraction.
 
-### MailModule
-Provides a unified interface for sending emails. It abstracts the underlying email provider (SendGrid or Resend) using the Strategy pattern, enabling the application to switch providers based on configuration without changing business logic.
+### 3. Interface Adapters (`modules/*/interface-adapters`)
+Converts data from the format most convenient for use cases and entities to the format most convenient for external agencies (like HTTP).
+- **Controllers**: NestJS controllers handling routing and requests.
+- **DTOs**: Input validation using `class-validator`.
 
-### StorageModule
-Handles file uploads and management. Similar to the MailModule, it abstracts cloud storage providers (AWS S3 or Cloudinary), providing a consistent API for uploading, retrieving, and deleting files.
+### 4. Infrastructure Layer (`modules/*/infrastructure` & `src/jobs`)
+Tools like databases, mailers, and background workers.
+- **Persistence**: Mongoose schemas and concrete implementations of Repository interfaces.
+- **Mappers**: Translation logic between Mongoose documents and Domain entities.
+- **Providers**: Concrete implementations of external service interfaces (S3, Cloudinary).
+- **Jobs & Events**: Implementation of background processing (BullMQ) and event bus (EventEmitter).
 
 ## Technology Decisions
 
 | Technology | Purpose | Justification |
 |------------|---------|---------------|
-| NestJS | Core Framework | Modular architecture, strong TypeScript support, and rich ecosystem of decorators/pipes. |
-| MongoDB | Primary Database | Flexible schema for user profiles and fast development iterations for boilerplates. |
-| Mongoose | Object Modeling | Powerful ODM for schema validation and middleware hooks. |
-| Passport.js | Authentication | Industry-standard library for managing multiple auth strategies (JWT, OAuth2). |
-| Winston | Logging | Production-grade logging with support for multiple transports and daily file rotation. |
-| Swagger | Documentation | Automatic generation of interactive API documentation from code decorators. |
+| NestJS | Core Framework | Dependency Injection, modularity, and strong ecosystem. |
+| MongoDB | Primary Database | Flexible schema and document-oriented storage. |
+| Redis | Queue & Cache | High-performance backing for BullMQ background jobs. |
+| BullMQ | Job Processing | Robust queue management with retries and concurrency control. |
+| EventEmitter2 | Event Bus | In-process decoupling between modules. |
 
 ## Design Patterns
 
 | Pattern | Usage Location | Description |
 |---------|----------------|-------------|
-| Layered Architecture | Whole System | Separates concerns into Controllers, Services, and Models for better maintainability. |
-| Strategy Pattern | Mail & Storage Modules | Allows switching between different external service providers at runtime via configuration. |
-| Decorator Pattern | Controllers / DTOs | Used extensively for API documentation, validation, and security metadata. |
-| Singleton Pattern | Services | NestJS default behavior for services ensures efficient resource usage. |
-| Repository Pattern | Schemas / Models | Encapsulates data access logic using Mongoose models. |
-
-## Component Interaction
-Detailed view of how internal components interact during a standard request flow.
-
-```mermaid
-flowchart TD
-    Request[Incoming HTTP Request] --> GlobalPipes[Validation Pipes]
-    GlobalPipes --> GlobalGuards[JWT & Roles Guards]
-    GlobalGuards --> Controller[Controller Method]
-    Controller --> Service[Business Logic Service]
-    Service --> Repository[Mongoose Repository]
-    Repository --> MongoDB[(MongoDB)]
-    
-    Service --> External[External Provider Hook]
-    External --> Provider[Storage / Mail API]
-    
-    Service --> Interceptor[Response Interceptor]
-    Interceptor --> SuccessResponse[Formatted JSON Response]
-```
+| Dependency Inversion | Repository / Providers | High-level modules don't depend on low-level modules; both depend on abstractions. |
+| Mapper Pattern | Infrastructure | Isolated mapping between DB records and Domain Objects. |
+| Command Pattern | Use Cases | Logic encapsulation in dedicated action classes. |
+| Port & Adapter | Third-party services | Unified interfaces for interchangeable storage and mail providers. |
 
 ## Project Structure
 
 ```text
-nest-backend-boilerplate/
-├── Dockerfile
-├── README.md
-├── docker-compose.yml
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── CHARTS_PROVIDER.md
-│   ├── DEPLOYMENT.md
-│   ├── FEATURES.md
-│   ├── INSTALLATION.md
-│   ├── TABLE_RELATIONS.md
-│   ├── TESTING_STRATEGY.md
-│   └── user-guides/
-│       └── api/
-│           ├── AUTH_API_GUIDE.md
-│           ├── MAIL_API_GUIDE.md
-│           ├── STORAGE_API_GUIDE.md
-│           └── USERS_API_GUIDE.md
-├── nest-cli.json
-├── package-lock.json
-├── package.json
-├── src/
-│   ├── app.module.ts
-│   ├── common/
-│   │   ├── decorators/
-│   │   │   ├── current-user.decorator.ts
-│   │   │   ├── public.decorator.ts
-│   │   │   └── roles.decorator.ts
-│   │   ├── dto/
-│   │   │   └── pagination.dto.ts
-│   │   ├── filters/
-│   │   │   └── http-exception.filter.ts
-│   │   ├── guards/
-│   │   │   ├── jwt-auth.guard.ts
-│   │   │   └── roles.guard.ts
-│   │   └── interceptors/
-│   │       └── response.interceptor.ts
-│   ├── config/
-│   │   ├── configuration.ts
-│   │   └── validation.schema.ts
-│   ├── main.ts
-│   ├── modules/
-│   │   ├── auth/
-│   │   │   ├── auth.controller.ts
-│   │   │   ├── auth.module.ts
-│   │   │   ├── auth.service.spec.ts
-│   │   │   ├── auth.service.ts
-│   │   │   ├── dto/
-│   │   │   └── strategies/
-│   │   ├── mail/
-│   │   │   ├── interfaces/
-│   │   │   ├── mail.module.ts
-│   │   │   ├── mail.service.ts
-│   │   │   └── providers/
-│   │   ├── storage/
-│   │   │   ├── interfaces/
-│   │   │   ├── providers/
-│   │   │   ├── storage.module.ts
-│   │   │   └── storage.service.ts
-│   │   └── users/
-│   │       ├── dto/
-│   │       ├── schemas/
-│   │       ├── users.controller.ts
-│   │       ├── users.module.ts
-│   │       ├── users.service.spec.ts
-│   │       └── users.service.ts
-│   └── types/
-│       └── passport-github2.d.ts
-├── tsconfig.build.json
-└── tsconfig.json
+src/
+├── common/             # Shared utilities, decorators, guards, filters
+├── config/             # ConfigService & Validation schemas
+├── jobs/               # Background processing hub (Cron & Queues)
+└── modules/
+    ├── auth/           # Authentication domain
+    │   ├── application/       # UseCases logic
+    │   ├── core/              # Domain types
+    │   ├── infrastructure/    # Strategies
+    │   └── interface-adapters/# HTTP Controllers/DTOs
+    ├── users/          # User management domain
+    │   ├── application/       # Orchestration
+    │   ├── core/              # Entity & Repository Port
+    │   ├── infrastructure/    # Mongoose & Mappers
+    │   └── interface-adapters/# HTTP
+    ├── mail/           # Messaging domain (Port/Adapter)
+    ├── storage/        # File domain (Port/Adapter)
+    ├── health/         # System monitoring
+    └── events/         # Global event bus and listeners
 ```

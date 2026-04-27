@@ -1,58 +1,53 @@
 # Deployment Guide
 
-## Deployment Platforms
-This boilerplate is designed to be platform-agnostic and can be deployed to any service that supports Node.js or Docker, such as:
+## Overview
+This boilerplate is containerized and optimized for high-performance production environments. It relies on a multi-stage Docker build to keep images small and secure.
 
-- **AWS (ECS, EC2, Elastic Beanstalk)**
-- **Heroku**
-- **DigitalOcean (App Platform, Droplets)**
-- **Google Cloud Platform (Cloud Run, GKE)**
+## Infrastructure Requirements
+- **Container Registry**: (Docker Hub, AWS ECR, GCR)
+- **Database**: MongoDB (v7+)
+- **Cache/Queue**: Redis (v7+)
+- **Runtime**: Node.js v20 (Alpine recommended)
 
-## Pre-Deployment Checklist
-- [ ] Ensure all environment variables are properly set in the production environment.
-- [ ] Verify that `NODE_ENV` is set to `production`.
-- [ ] Ensure the MongoDB database is accessible from the production server.
-- [ ] Run automated tests to confirm system stability.
-- [ ] Check security headers and CORS configurations.
-
-## Deployment Pipeline Diagram
-Overview of the automated deployment process using Docker.
+## Deployment Pipeline (CI/CD)
 
 ```mermaid
 flowchart TD
     Commit[Push to Main Branch] --> CI[Run CI Tests & Linting]
-    CI -->|Success| Build[Build Production Docker Image]
-    Build --> Push[Push Image to Registry]
-    Push --> Trigger[Trigger Production Deployment]
-    Trigger --> Deploy[Update Containers / App Services]
-    Deploy --> Health[Perform Health Checks]
-    Health -->|Success| Complete[Deployment Successful]
+    CI -->|Success| Build[Build Multi-Stage Image]
+    Build --> Scan[Vulnerability Scan]
+    Scan --> Push[Push to Container Registry]
+    Push --> Orches[Orchestrator Update: K8s / ECS]
+    Orches --> Health[HealthCheck Verification]
 ```
 
-## Deployment Steps (Docker)
+## Docker Deployment (Manual)
 
-1. **Build the Production Image**
-   ```bash
-   docker build -t nest-backend-boilerplate:prod -f Dockerfile .
-   ```
+The project includes a modular Docker Compose setup for production usage.
 
-2. **Run the Container**
-   ```bash
-   docker run -d \
-     --name nest-api \
-     -p 3000:3000 \
-     --env-file .env.prod \
-     nest-backend-boilerplate:prod
-   ```
+### 1. Build and Run in Production Mode
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+```
 
-## Post-Deployment
-- **Monitoring**: Set up a logging service (like CloudWatch, Datadog, or Sentry) to monitor application health and errors.
-- **Scaling**: Configure horizontal scaling based on CPU or memory usage if deploying to a container orchestrator.
-- **Backups**: Ensure regular database backups are scheduled.
+**Key features of the Production profile:**
+- **Performance**: Optimized Node.js environment (production target).
+- **Security**: No source code volumes, limited CPU/Memory.
+- **Reliability**: Restart policies and dependency health checks.
 
-## Rollback Procedure
-If a critical issue is discovered after deployment, follow these steps to roll back to the previous stable version.
+### 2. Built-in Health Checks
+The `Dockerfile` and `docker-compose` files use the system's `/api/v1/health` endpoint to monitor container readiness.
+- If the endpoint returns a non-200 status, Docker marks the container as `unhealthy`.
+- Use this endpoint for **Liveness** and **Readiness** probes in Kubernetes.
 
-1. **Revert CI/CD**: Re-run the deployment pipeline for the previous stable commit hash.
-2. **Container Revert**: If using Docker, pull and run the previous stable image tag manually.
-3. **Database Check**: Verify if any database migrations need to be reverted (though MongoDB typically requires less rigid migration management).
+## Environment Management
+Ensure the following variables are strictly controlled in your CI/CD secrets:
+- `NODE_ENV=production`
+- `MONGODB_URI`
+- `REDIS_HOST` & `REDIS_PASSWORD` (Use encryption)
+- `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET`
+
+## Monitoring & Logging
+- **Logs**: Winston is configured to log to standard output (Stdout). Use a log driver (Fluentd, Logspout) to ship logs to ELK, Datadog, or CloudWatch.
+- **Errors**: Integrate Sentry or similar for real-time error tracking.
+- **Jobs**: Monitor the `BullMQ` queues for failed jobs using external UI tools or Redis alerts.

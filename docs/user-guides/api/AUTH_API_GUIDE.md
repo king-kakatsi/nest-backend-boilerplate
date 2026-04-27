@@ -8,15 +8,12 @@ The Authentication module handles secure user access to the application via mult
 - Logging in with credentials to obtain a secure token.
 - Refreshing expired access tokens without re-authenticating.
 - Integrating social login buttons (Google, GitHub) in client applications.
-
-## Prerequisites
-- Proper configuration of `JWT_SECRET`, `GOOGLE_CLIENT_ID`, and `GITHUB_CLIENT_ID` in the environment.
-- A running instance of the Users module to store credentials.
+- Verifying email and resetting passwords.
 
 ## Usage Instructions
 
 ### Step 1: Local Registration
-**Endpoint**: `POST /api/v1/auth/signup`
+**Endpoint**: `POST /api/v1/auth/register`
 
 **Request**:
 ```json
@@ -31,12 +28,26 @@ The Authentication module handles secure user access to the application via mult
 **Response**:
 ```json
 {
-  "message": "User registered successfully",
-  "userId": "65af..."
+  "user": {
+    "id": "65af...",
+    "email": "john.doe@example.com",
+    "firstName": "John",
+    "lastName": "Doe",
+    "roles": ["user"],
+    "isActive": false
+  },
+  "tokens": {
+    "accessToken": "eyJhbG...",
+    "refreshToken": "eyJhbG..."
+  }
 }
 ```
 
-**What happens**: The system validates the input, hashes the password, and creates a user record with an `isActive: false` state if email verification is enabled.
+**What happens**: 
+1. The system creates a user record with `isActive: false`.
+2. An internal `user.registered` event is emitted.
+3. A background job is queued to send a verification email.
+4. The user is automatically "logged in" by returning tokens.
 
 ---
 
@@ -54,58 +65,29 @@ The Authentication module handles secure user access to the application via mult
 **Response**:
 ```json
 {
-  "accessToken": "eyJhbG...",
-  "refreshToken": "eyJhbG...",
-  "expiresIn": 3600
-}
-```
-
-**What happens**: The system verifies credentials against the database. Upon success, it generates a short-lived access token and a long-lived refresh token.
-
----
-
-### Step 3: Social Authentication
-**Endpoints**:
-- Google: `GET /api/v1/auth/google`
-- GitHub: `GET /api/v1/auth/github`
-
-**Usage**: Redirect the client browser to these endpoints. The server will handle the handshake with the social provider and redirect back to your configured client URL with tokens.
-
-## Integration Example (JavaScript Fetch)
-```javascript
-async function login(email, password) {
-  const response = await fetch('http://localhost:3000/api/v1/auth/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  });
-  
-  if (response.ok) {
-    const data = await response.json();
-    localStorage.setItem('accessToken', data.accessToken);
+  "user": { ... },
+  "tokens": {
+    "accessToken": "eyJhbG...",
+    "refreshToken": "eyJhbG..."
   }
 }
 ```
 
-## Flow Diagram
-```mermaid
-sequenceDiagram
-    participant App as Client Application
-    participant API as NestJS Auth API
-    participant JWT as JWT Service
-    
-    App->>+API: POST /auth/login
-    API->>JWT: Generate Tokens
-    JWT-->>API: Tokens Produced
-    API-->>-App: Return Tokens
-    
-    App->>+API: GET /users/profile (with Bearer Token)
-    API-->>-App: Return User Data
-```
+---
+
+### Step 3: Email Verification
+**Endpoint**: `GET /api/v1/auth/verify-email?token=...`
+
+**What happens**: Validates the token sent via email and activates the account.
+
+## Security Features
+- **Refresh Token Rotation**: Refresh tokens are one-time use and hashed in the database.
+- **RBAC**: Protected endpoints require a valid JWT with appropriate roles.
+- **Rate Limiting**: Integrated throttler to prevent brute-force attacks.
 
 ## Error Handling
 | Code | Reason | Action |
 |------|--------|--------|
-| 401 | Invalid credentials or expired token | Redirect to login or refresh token. |
-| 403 | Account is deactivated | Contact administrator. |
+| 401 | Invalid credentials or expired token | Redirect to login or use refresh token. |
+| 403 | Account is deactivated / Unauthorized | Contact administrator or check roles. |
 | 409 | Email already in use | Use a different email or reset password. |

@@ -1,61 +1,61 @@
-# nestjs-boilerplate
+# NestJS Clean Architecture Boilerplate
 
-Production-ready NestJS boilerplate with Mongoose, JWT, OAuth2, RBAC, Lego Mail & Storage.
+Production-ready NestJS boilerplate following **Clean Architecture** (Ports & Adapters) principles. Built for scalability, testability, and independence from external providers.
 
-[![Build Status](https://img.shields.io/badge/build-passing-brightgreen)](https://github.com/king-kakatsi/nest-backend-boilerplate)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/king-kakatsi/nest-backend-boilerplate)
+[![NestJS](https://img.shields.io/badge/NestJS-v10-red)](https://docs.nestjs.com/)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-## Quick Start
-1. Clone the repository: `git clone https://github.com/king-kakatsi/nest-backend-boilerplate.git`
-2. Install dependencies: `npm install`
-3. Configure environment: `cp .env.example .env` and fill in your variables
-4. Start the application: `npm run start:dev`
-5. Access Swagger documentation: `http://localhost:3000/api/docs`
-
 ## Key Features
-- Multi-provider Authentication (Local, Google, GitHub)
-- Role-Based Access Control (Super Admin, Admin, User)
-- Integrated Logging with Winston
-- Automated API Documentation via Swagger
-- Production-ready Security (Helmet, Throttler, Compression)
-- Abstracted Mail and Storage Providers
-- Global Validation and Response Interceptors
+- **Clean Architecture**: Strong decoupling between Domain, Application, and Infrastructure layers.
+- **Asynchronous Processing**: Background jobs with **BullMQ** & **Redis** for heavy tasks (Emails, Jobs).
+- **Event-Driven**: Internal decoupling via **EventEmitter2** (Domain Events).
+- **Advanced Auth**: Local, JWT, and OAuth2 (Google, GitHub) with secure refresh token rotation.
+- **Provider-Agnostic**:
+  - **Storage**: Swap between AWS S3 and Cloudinary.
+  - **Mailing**: Swap between Resend and SendGrid.
+- **Observability**: Health checks via Terminus and production-grade logging with Winston.
+- **Security**: RBAC, Helmet, Throttler, and hashed refresh tokens.
 
 ## Tech Stack
-- NestJS v10
-- MongoDB & Mongoose
-- Passport.js (JWT & OAuth2)
-- Winston Logger
-- AWS S3 & Cloudinary
-- SendGrid & Resend
+- **Framework**: NestJS v10
+- **Database**: MongoDB & Mongoose
+- **Queues**: BullMQ & Redis
+- **Auth**: Passport.js (JWT & OAuth2)
+- **Monitoring**: Terminus
+- **Docs**: Swagger / OpenAPI
 
-## Deployment Status
-[Standalone Application]
-Refer to [INSTALLATION.md](docs/INSTALLATION.md) and [DEPLOYMENT.md](docs/DEPLOYMENT.md) for detailed instructions.
+## Quick Start
+1. **Clone & Install**:
+   ```bash
+   git clone https://github.com/king-kakatsi/nest-backend-boilerplate.git
+   npm install --legacy-peer-deps
+   ```
+2. **Setup Env**:
+   ```bash
+   cp .env.example .env
+   ```
+3. **Start Infrastructure**:
+   ```bash
+   docker compose up -d mongo redis
+   ```
+4. **Run App**:
+   ```bash
+   npm run start:dev
+   ```
+5. **Explore API**: View interactive docs at `http://localhost:3000/api/docs`.
 
 ## Documentation
-- [System Architecture](docs/ARCHITECTURE.md)
-- [Feature Details](docs/FEATURES.md)
-- [Database Schema](docs/TABLE_RELATIONS.md)
-- [Testing Strategy](docs/TESTING_STRATEGY.md)
-- [Installation Guide](docs/INSTALLATION.md)
-- [Deployment Guide](docs/DEPLOYMENT.md)
-- [API User Guides](docs/user-guides/api/)
+Detailed documentation is available in the [`docs/`](docs/) folder:
+- [System Architecture](docs/ARCHITECTURE.md) - Deep dive into Clean Architecture layers.
+- [Feature Details](docs/FEATURES.md) - Async registration, background jobs, and more.
+- [Installation Guide](docs/INSTALLATION.md) - Full local setup instructions.
+- [Deployment Guide](docs/DEPLOYMENT.md) - Multi-stage Docker & Prod profiles.
 
-## License & Contributing
-This project is licensed under the MIT License. Contributions are welcome - please check the contributing guidelines for more details.
+## License
+This project is licensed under the MIT License.
 
 ## Developed By MTN Innovation Lab team
 
 **Leroi Kakatsi**
-
-- Email: [leroi.kakatsi@epitech.eu](mailto:leroi.kakatsi@epitech.eu)
-- WhatsApp: [+233 53 561 0908](https://wa.me/233535610908)
 - Portfolio: [king-kakatsi.netlify.app](https://king-kakatsi.netlify.app)
-
-**[second dev]**
-
-- Email: 
-- WhatsApp: 
-- Portfolio: 
+- WhatsApp: [+233 53 561 0908](https://wa.me/233535610908)

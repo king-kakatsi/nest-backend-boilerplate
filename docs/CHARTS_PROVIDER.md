@@ -2,132 +2,121 @@
 
 Central repository for all visual diagrams used throughout the project documentation.
 
-## System Architecture
-**Purpose**: High-level overview of system components and their interactions.
+## Clean Architecture
+**Purpose**: High-level overview of the domain-driven layered structure.
 
 ```mermaid
 flowchart TD
-    Client[Client Apps] -->|REST API| Gateway[API Gateway / NestJS App]
-    
-    subgraph App[NestJS Backend Application]
-        Gateway --> Auth[AuthModule]
-        Gateway --> Users[UsersModule]
-        Gateway --> Mail[MailModule]
-        Gateway --> Storage[StorageModule]
-        
-        Auth --> Passport[Passport.js]
-        Auth --> JWT[JWT Service]
-        Users --> Mongoose[Mongoose ODM]
-        Mail --> Providers[Email Providers]
-        Storage --> S3[AWS S3 / Cloudinary]
+    subgraph UI [Interface Adapters]
+        Controllers[HTTP Controllers]
+        DTOs[Request/Response DTOs]
     end
-    
-    Mongoose --> MongoDB[(MongoDB Database)]
-    Providers --> SendGrid[SendGrid / Resend]
-    S3 --> ExternalStorage[S3 / Cloudinary Cloud]
-```
 
-**Usage**: Reference this in [ARCHITECTURE.md](ARCHITECTURE.md)
+    subgraph APP [Application Layer]
+        UseCases[Use Cases / Orchestrators]
+        InternalServices[App Services]
+    end
+
+    subgraph CORE [Domain Core]
+        Entities[Pure Entities]
+        Ports[Port Interfaces]
+    end
+
+    subgraph INFRA [Infrastructure]
+        Mongoose[Mongoose Schemas]
+        Redis[BullMQ / Redis]
+        MailProviders[Resend / SendGrid]
+        StorageProviders[S3 / Cloudinary]
+    end
+
+    UI --> APP
+    APP --> CORE
+    INFRA --> CORE
+    INFRA -.-> APP
+```
 
 ---
 
-## Data Flow Diagram
-**Purpose**: Visualizes how data moves from user requests to persistent storage.
+## Event-Driven Flow
+**Purpose**: Shows how internal modules communicate without tight coupling.
 
 ```mermaid
-flowchart TD
-    Request[Incoming Request] --> Guards[Global Guards: JWT, Roles, Throttler]
-    Guards --> Interceptor[Response Interceptor]
-    Interceptor --> Controller[Module Controller]
-    Controller --> DTO[Validation Pipe / DTO]
-    DTO --> Service[Module Service]
-    Service --> Schema[Mongoose Schema / Model]
-    Schema --> Database[(MongoDB Database)]
-    
-    Service --> External[External Services: Mail, Storage]
-    External --> ThirdParty[AWS, Cloudinary, SendGrid]
+flowchart LR
+    Origin[Auth Module] -->|Emit Event| Bus((EventEmitter2))
+    Bus -->|Listen| Listen1[User Listener]
+    Listen1 -->|Schedule| Queue[BullMQ / Redis]
+    Queue -->|Process| Worker[Mail Processor]
+    Worker -->|Execute| MailAPI[External SMTP]
 ```
-
-**Usage**: Reference this in [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ---
 
-## Authentication Sequence
-**Purpose**: Sequence flow for the login process.
+## Registration & Verification Sequence
+**Purpose**: Detailed flow of a new user sign-up.
 
 ```mermaid
 sequenceDiagram
-    participant User as Client
-    participant Controller as AuthController
-    participant Service as AuthService
-    participant Pass as Passport Strategy
-    participant DB as MongoDB
-    
-    User->>+Controller: POST /auth/login
-    Controller->>+Pass: Validate Credentials
-    Pass->>+DB: Find User
-    DB-->>-Pass: User Found
-    Pass-->>-Controller: Authentication Successful
-    Controller->>+Service: Generate Tokens (JWT)
-    Service-->>-Controller: Access & Refresh Tokens
-    Controller-->>-User: Return Tokens
-```
+    participant U as User
+    participant C as AuthController
+    participant UC as RegisterUseCase
+    participant R as UserRepository
+    participant E as EventBus
+    participant Q as BullMQ
+    participant P as MailProcessor
 
-**Usage**: Reference this in [user-guides/api/AUTH_API_GUIDE.md](user-guides/api/AUTH_API_GUIDE.md)
+    U->>C: POST /auth/register
+    C->>UC: execute(dto)
+    UC->>R: create(user)
+    UC->>E: emit('user.registered')
+    UC-->>C: AuthResult (user + tokens)
+    C-->>U: HTTP 201 Created
+
+    E->>Q: Add 'send_welcome' job
+    Q->>P: Process job
+    P->>P: Send Email via Resend/SendGrid
+```
 
 ---
 
-## Entity Relationships
-**Purpose**: Database schema relationships and structure.
+## Database Schema (ERD)
+**Purpose**: Structure of the MongoDB documents.
 
 ```mermaid
 erDiagram
-    USER ||--o{ REFRESH_TOKEN : has
+    USER ||--o{ SYSTEM_AUTH : manages
     USER {
         string firstName
         string lastName
         string email
-        string password
         string[] roles
         string provider
         boolean isActive
+        date emailVerifiedAt
     }
     
-    USER ||--o{ EMAIL_VERIFICATION : verifies
-    USER ||--o{ PASSWORD_RESET : resets
+    SYSTEM_AUTH {
+        string passwordHash
+        string refreshTokenHash
+        string emailVerificationToken
+        string passwordResetToken
+    }
 ```
-
-**Usage**: Reference this in [TABLE_RELATIONS.md](TABLE_RELATIONS.md)
 
 ---
 
-## Testing Pyramid
-**Purpose**: Quality assurance structure.
+## Testing Strategy
+**Purpose**: Quality focus across the layers.
 
 ```mermaid
 flowchart TD
-    E2E[E2E Tests: Jest / Supertest] --- INT[Integration Tests: Nest Testing Module]
-    INT --- UNIT[Unit Tests: Jest]
+    E2E[E2E Tests: Controllers & DB Integration]
+    INT[Integration Tests: Port/Adapter verification]
+    UNIT[Unit Tests: Use Cases & Pure Logic]
     
-    style E2E fill:#f9f,stroke:#333,stroke-width:2px
-    style INT fill:#69f,stroke:#333,stroke-width:2px
-    style UNIT fill:#bfb,stroke:#333,stroke-width:2px
+    E2E --- INT
+    INT --- UNIT
+    
+    style E2E fill:#f96,stroke:#333
+    style INT fill:#6cf,stroke:#333
+    style UNIT fill:#9f9,stroke:#333
 ```
-
-**Usage**: Reference this in [TESTING_STRATEGY.md](TESTING_STRATEGY.md)
-
----
-
-## Installation Flow
-**Purpose**: Setup process for developers.
-
-```mermaid
-flowchart TD
-    Start[Clone Repository] --> Install[npm install]
-    Install --> Env[Configure .env]
-    Env --> DB[Start MongoDB]
-    DB --> Run[npm run start:dev]
-    Run --> Success[Application Ready]
-```
-
-**Usage**: Reference this in [INSTALLATION.md](INSTALLATION.md)
