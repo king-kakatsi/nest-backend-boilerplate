@@ -1,4 +1,4 @@
-import { Inject, NotFoundException }   from '@nestjs/common';
+import { Injectable, Inject }   from '@nestjs/common';
 import { IUserRepository, USER_REPOSITORY } from '../../core/repositories/user.repository.interface';
 import { UserEntity }                    from '../../core/entities/user.entity';
 import { PaginationDto, PaginatedResult } from '../../../../common/dto/pagination.dto';
@@ -13,6 +13,7 @@ import { PaginationDto, PaginatedResult } from '../../../../common/dto/paginatio
  *
  * Application use case: retrieves a paginated list of active users.
  */
+@Injectable()
 export class GetAllUsersUseCase {
   constructor(
     @Inject(USER_REPOSITORY)
