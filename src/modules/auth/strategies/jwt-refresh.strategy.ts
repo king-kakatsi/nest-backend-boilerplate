@@ -1,15 +1,17 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, Inject } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Request } from 'express';
 import { ConfigService } from '@nestjs/config';
-import { UsersService } from '../../users/users.service';
+import * as bcrypt from 'bcryptjs';
+import { IUserRepository, USER_REPOSITORY } from '../../users/core/repositories/user.repository.interface';
 
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh') {
   constructor(
     private configService: ConfigService,
-    private usersService: UsersService,
+    @Inject(USER_REPOSITORY)
+    private userRepository: IUserRepository,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromBodyField('refreshToken'),
@@ -22,12 +24,17 @@ export class JwtRefreshStrategy extends PassportStrategy(Strategy, 'jwt-refresh'
   async validate(req: Request, payload: { sub: string }) {
     const refreshToken = req.body?.refreshToken;
 
-    if (!refreshToken) throw new UnauthorizedException();
+    if (!refreshToken) throw new UnauthorizedException('Refresh token is required');
 
-    const isValid = await this.usersService.validateRefreshToken(payload.sub, refreshToken);
+    const userWithToken = await this.userRepository.findByIdWithRefreshToken(payload.sub);
 
-    if (!isValid) throw new UnauthorizedException('Invalid refresh token');
+    if (!userWithToken || !userWithToken.refreshTokenHash || !userWithToken.isActive) {
+      throw new UnauthorizedException('Invalid session');
+    }
 
-    return this.usersService.findById(payload.sub);
+    const isTokenMath = await bcrypt.compare(refreshToken, userWithToken.refreshTokenHash);
+    if (!isTokenMath) throw new UnauthorizedException('Invalid refresh token');
+
+    return userWithToken;
   }
 }

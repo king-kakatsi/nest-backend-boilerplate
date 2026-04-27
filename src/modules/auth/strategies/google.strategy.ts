@@ -1,15 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy, VerifyCallback, Profile } from 'passport-google-oauth20';
 import { ConfigService } from '@nestjs/config';
-import { UsersService } from '../../users/users.service';
-import { OAuthProvider, UserRole } from '../../users/schemas/user.schema';
+import { IUserRepository, USER_REPOSITORY } from '../../users/core/repositories/user.repository.interface';
+import { OAuthProvider } from '../../users/core/enums/oauth-provider.enum';
+import { UserRole } from '../../users/core/enums/user-role.enum';
 
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor(
     private configService: ConfigService,
-    private usersService: UsersService,
+    @Inject(USER_REPOSITORY)
+    private userRepository: IUserRepository,
   ) {
     super({
       clientID: configService.get<string>('oauth.google.clientId'),
@@ -28,14 +30,14 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     const { id, name, emails, photos } = profile;
     const email = emails[0]?.value;
 
-    let user = await this.usersService.findByProvider(OAuthProvider.GOOGLE, id);
+    let user = await this.userRepository.findByProvider(OAuthProvider.GOOGLE, id);
 
     if (!user && email) {
-      user = await this.usersService.findByEmail(email);
+      user = await this.userRepository.findByEmail(email);
     }
 
     if (!user) {
-      user = await this.usersService.createFromOAuth({
+      user = await this.userRepository.create({
         firstName: name?.givenName,
         lastName: name?.familyName,
         email,
@@ -43,8 +45,9 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
         provider: OAuthProvider.GOOGLE,
         providerId: id,
         roles: [UserRole.USER],
-        emailVerifiedAt: new Date(),
       });
+      // OAuth users are considered email-verified immediately
+      await this.userRepository.markEmailVerified(user.id);
     }
 
     done(null, user);

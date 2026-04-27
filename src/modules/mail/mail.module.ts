@@ -1,13 +1,15 @@
-import { Module } from '@nestjs/common';
+import { Module }         from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { MailService } from './mail.service';
-import { MAIL_PROVIDER } from './interfaces/mail-provider.interface';
-import { ResendProvider } from './providers/resend.provider';
-import { SendGridProvider } from './providers/sendgrid.provider';
-// import { NodemailerProvider } from './providers/nodemailer.provider'; // future
 
+// Application
+import { MailService }   from './application/mail.service';
 
+// Domain (Core)
+import { MAIL_PROVIDER } from './core/interfaces/mail-provider.interface';
 
+// Infrastructure (Adapters)
+import { ResendProvider }   from './infrastructure/providers/resend.provider';
+import { SendGridProvider } from './infrastructure/providers/sendgrid.provider';
 
 
 // _____________________________________________________________________________
@@ -16,20 +18,11 @@ import { SendGridProvider } from './providers/sendgrid.provider';
 
 /**
  * MailModule
- * 
- * Central module for managing email communications.
- * 
- * This module implements a dynamic provider pattern, allowing the application 
- * to switch between different email delivery services (e.g., Resend, SendGrid) 
- * at runtime based on environment configuration. It encapsulates the complex 
- * provider selection logic within a factory and provides a unified 
- * MailService for use throughout the rest of the application.
  *
- * To add a new provider:
- *   1. Create the provider implementation in the ./providers/ directory.
- *   2. Import the new provider class into this module.
- *   3. Update the provider factory switch-case below.
- *   4. Configure MAIL_PROVIDER in the .env file.
+ * Assembles the Clean Architecture layers for Mailing:
+ *  - Core:           Defines injection port for Providers
+ *  - Infrastructure: Implements external integrations (Resend, SendGrid)
+ *  - Application:    Orchestrates email dispatch via the unified MailService
  */
 @Module({
   // ============== MODULE IMPORTS ==============
@@ -39,7 +32,7 @@ import { SendGridProvider } from './providers/sendgrid.provider';
 
   // ============== PROVIDERS ==============
   providers: [
-    // ---------- Dynamic Mail Provider ----------
+    // ---------- Dynamic Mail Provider (Infrastructure → Port) ----------
     {
       provide: MAIL_PROVIDER,
       useFactory: (configService: ConfigService) => {
@@ -59,7 +52,7 @@ import { SendGridProvider } from './providers/sendgrid.provider';
       inject: [ConfigService],
     },
 
-    // ---------- Core Mail Service ----------
+    // ---------- Core Mail Service (Application) ----------
     MailService,
   ],
 

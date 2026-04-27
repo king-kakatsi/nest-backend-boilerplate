@@ -1,13 +1,15 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { StorageService } from './storage.service';
-import { STORAGE_PROVIDER } from './interfaces/storage-provider.interface';
-import { CloudinaryProvider } from './providers/cloudinary.provider';
-import { S3Provider } from './providers/s3.provider';
-// import { LocalProvider } from './providers/local.provider'; // future
 
+// Application
+import { StorageService }   from './application/storage.service';
 
+// Domain (Core)
+import { STORAGE_PROVIDER } from './core/interfaces/storage-provider.interface';
 
+// Infrastructure (Adapters)
+import { CloudinaryProvider } from './infrastructure/providers/cloudinary.provider';
+import { S3Provider }         from './infrastructure/providers/s3.provider';
 
 
 // _____________________________________________________________________________
@@ -16,14 +18,11 @@ import { S3Provider } from './providers/s3.provider';
 
 /**
  * StorageModule
- * 
- * Central module for managing file storage and media assets.
- * 
- * This module implements a strategy pattern that allows the application to 
- * swap between different storage backends (e.g., Cloudinary, AWS S3) 
- * via environment variables. It abstracts the complexities of different 
- * storage APIs behind a common interface, providing a streamlined 
- * StorageService for the rest of the system to consume.
+ *
+ * Assembles the Clean Architecture layers for File Storage:
+ *  - Core:           Defines injection port for Providers
+ *  - Infrastructure: Implements external integrations (Cloudinary, S3)
+ *  - Application:    Orchestrates storage operations via the unified StorageService
  */
 @Module({
   // ============== MODULE IMPORTS ==============
@@ -33,7 +32,7 @@ import { S3Provider } from './providers/s3.provider';
 
   // ============== PROVIDERS ==============
   providers: [
-    // ---------- Dynamic Storage Provider ----------
+    // ---------- Dynamic Storage Provider (Infrastructure → Port) ----------
     {
       provide: STORAGE_PROVIDER,
       useFactory: (configService: ConfigService) => {
@@ -47,15 +46,13 @@ import { S3Provider } from './providers/s3.provider';
             return new S3Provider(configService);
 
           default:
-            throw new Error(
-              `Unknown storage provider: "${provider}". Check STORAGE_PROVIDER in .env`,
-            );
+            throw new Error(`Unknown storage provider: "${provider}". Check STORAGE_PROVIDER in .env`);
         }
       },
       inject: [ConfigService],
     },
 
-    // ---------- Core Storage Service ----------
+    // ---------- Core Storage Service (Application) ----------
     StorageService,
   ],
 

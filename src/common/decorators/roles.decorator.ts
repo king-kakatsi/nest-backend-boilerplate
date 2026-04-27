@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
-import { UserRole } from '../../modules/users/schemas/user.schema';
+import { UserRole } from '../../modules/users/core/enums/user-role.enum';
 
 
 

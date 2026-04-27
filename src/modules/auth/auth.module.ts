@@ -1,17 +1,28 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { AuthService } from './auth.service';
-import { AuthController } from './auth.controller';
+
+// Interface Adapters
+import { AuthController } from './interface-adapters/http/auth.controller';
+
+// Use Cases (Application)
+import { RegisterUseCase }             from './application/use-cases/register.use-case';
+import { LoginUseCase }                from './application/use-cases/login.use-case';
+import { RefreshUseCase }              from './application/use-cases/refresh.use-case';
+import { LogoutUseCase }               from './application/use-cases/logout.use-case';
+import { OAuthLoginUseCase }           from './application/use-cases/oauth-login.use-case';
+import { VerifyEmailUseCase, SendVerificationEmailUseCase } from './application/use-cases/email-verification.use-case';
+import { ForgotPasswordUseCase, ResetPasswordUseCase }      from './application/use-cases/password-reset.use-case';
+
+// Strategies
+import { JwtStrategy }        from './strategies/jwt.strategy';
+import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
+import { GoogleStrategy }     from './strategies/google.strategy';
+import { GithubStrategy }     from './strategies/github.strategy';
+
+// Modules
 import { UsersModule } from '../users/users.module';
 import { MailModule } from '../mail/mail.module';
-import { JwtStrategy } from './strategies/jwt.strategy';
-import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
-import { GoogleStrategy } from './strategies/google.strategy';
-import { GithubStrategy } from './strategies/github.strategy';
-
-
-
 
 
 // _____________________________________________________________________________
@@ -20,18 +31,17 @@ import { GithubStrategy } from './strategies/github.strategy';
 
 /**
  * AuthModule
- * 
- * Central module for all authentication-related concerns.
- * 
- * It coordinates user authentication flows by integrating Passport strategies 
- * (JWT, Google, GitHub) and managing the AuthService. It imports essential 
- * modules like UsersModule for persistence and MailModule for account 
- * notifications, and registers the JwtModule for token generation.
+ *
+ * Assembles the Clean Architecture layers for Authentication:
+ *  - Imports UsersModule to access USER_REPOSITORY
+ *  - Provides all Auth use cases
+ *  - Registers Passport strategies
+ *  - Registers the HTTP controller
  */
 @Module({
   // ============== MODULE IMPORTS ==============
   imports: [
-    UsersModule,
+    UsersModule, // Provides USER_REPOSITORY
     MailModule,
     PassportModule,
     JwtModule.register({}),
@@ -44,7 +54,18 @@ import { GithubStrategy } from './strategies/github.strategy';
 
   // ============== PROVIDERS ==============
   providers: [
-    AuthService,
+    // ---------- Use Cases ----------
+    RegisterUseCase,
+    LoginUseCase,
+    RefreshUseCase,
+    LogoutUseCase,
+    OAuthLoginUseCase,
+    VerifyEmailUseCase,
+    SendVerificationEmailUseCase,
+    ForgotPasswordUseCase,
+    ResetPasswordUseCase,
+
+    // ---------- Strategies ----------
     JwtStrategy,
     JwtRefreshStrategy,
     GoogleStrategy,
@@ -53,7 +74,15 @@ import { GithubStrategy } from './strategies/github.strategy';
 
   // ============== EXPORTS ==============
   exports: [
-    AuthService,
+    RegisterUseCase,
+    LoginUseCase,
+    RefreshUseCase,
+    LogoutUseCase,
+    OAuthLoginUseCase,
+    VerifyEmailUseCase,
+    SendVerificationEmailUseCase,
+    ForgotPasswordUseCase,
+    ResetPasswordUseCase,
   ],
 })
 export class AuthModule {}
