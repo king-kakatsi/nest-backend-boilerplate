@@ -84,3 +84,78 @@ flowchart TD
     Service --> Interceptor[Response Interceptor]
     Interceptor --> SuccessResponse[Formatted JSON Response]
 ```
+
+## Project Structure
+
+```text
+nest-backend-boilerplate/
+├── Dockerfile
+├── README.md
+├── docker-compose.yml
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── CHARTS_PROVIDER.md
+│   ├── DEPLOYMENT.md
+│   ├── FEATURES.md
+│   ├── INSTALLATION.md
+│   ├── TABLE_RELATIONS.md
+│   ├── TESTING_STRATEGY.md
+│   └── user-guides/
+│       └── api/
+│           ├── AUTH_API_GUIDE.md
+│           ├── MAIL_API_GUIDE.md
+│           ├── STORAGE_API_GUIDE.md
+│           └── USERS_API_GUIDE.md
+├── nest-cli.json
+├── package-lock.json
+├── package.json
+├── src/
+│   ├── app.module.ts
+│   ├── common/
+│   │   ├── decorators/
+│   │   │   ├── current-user.decorator.ts
+│   │   │   ├── public.decorator.ts
+│   │   │   └── roles.decorator.ts
+│   │   ├── dto/
+│   │   │   └── pagination.dto.ts
+│   │   ├── filters/
+│   │   │   └── http-exception.filter.ts
+│   │   ├── guards/
+│   │   │   ├── jwt-auth.guard.ts
+│   │   │   └── roles.guard.ts
+│   │   └── interceptors/
+│   │       └── response.interceptor.ts
+│   ├── config/
+│   │   ├── configuration.ts
+│   │   └── validation.schema.ts
+│   ├── main.ts
+│   ├── modules/
+│   │   ├── auth/
+│   │   │   ├── auth.controller.ts
+│   │   │   ├── auth.module.ts
+│   │   │   ├── auth.service.spec.ts
+│   │   │   ├── auth.service.ts
+│   │   │   ├── dto/
+│   │   │   └── strategies/
+│   │   ├── mail/
+│   │   │   ├── interfaces/
+│   │   │   ├── mail.module.ts
+│   │   │   ├── mail.service.ts
+│   │   │   └── providers/
+│   │   ├── storage/
+│   │   │   ├── interfaces/
+│   │   │   ├── providers/
+│   │   │   ├── storage.module.ts
+│   │   │   └── storage.service.ts
+│   │   └── users/
+│   │       ├── dto/
+│   │       ├── schemas/
+│   │       ├── users.controller.ts
+│   │       ├── users.module.ts
+│   │       ├── users.service.spec.ts
+│   │       └── users.service.ts
+│   └── types/
+│       └── passport-github2.d.ts
+├── tsconfig.build.json
+└── tsconfig.json
+```
